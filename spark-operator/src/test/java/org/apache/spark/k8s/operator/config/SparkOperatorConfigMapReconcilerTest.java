@@ -41,6 +41,8 @@ class SparkOperatorConfigMapReconcilerTest {
 
   static final Long TARGET_RECONCILER_INTERVAL = 60L;
 
+  static final String NAMESPACE = "default";
+
   private static KubernetesClient client;
 
   Operator operator;
@@ -51,7 +53,10 @@ class SparkOperatorConfigMapReconcilerTest {
     var reconciler =
         new SparkOperatorConfigMapReconciler(mock(Function.class), mock(Function.class));
     operator = new Operator(o -> o.withKubernetesClient(client));
-    operator.register(reconciler);
+    // Watch only the namespace of the test ConfigMap, as the operator watches only its own one.
+    // Each reconcile replaces all the overrides, so reconciling a ConfigMap of the API server, e.g.
+    // in kube-system, after the test ConfigMap would drop the override which the test waits for.
+    operator.register(reconciler, c -> c.settingNamespaces(NAMESPACE));
     operator.start();
   }
 
@@ -74,7 +79,7 @@ class SparkOperatorConfigMapReconcilerTest {
   ConfigMap testConfigMap() {
     ConfigMap configMap = new ConfigMap();
     configMap.setMetadata(
-        new ObjectMetaBuilder().withName("spark-conf").withNamespace("default").build());
+        new ObjectMetaBuilder().withName("spark-conf").withNamespace(NAMESPACE).build());
     configMap.setData(
         Map.of(RECONCILER_INTERVAL_SECONDS.getKey(), TARGET_RECONCILER_INTERVAL.toString()));
     return configMap;
